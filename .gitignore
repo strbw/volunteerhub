@@ -25,3 +25,10 @@ uploads/
 # OS
 .DS_Store
 Thumbs.db
+
+volunteerhub.properties
+*.properties.local
+
+volunteerhub.properties
+target/
+.env
