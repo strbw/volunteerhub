@@ -6,12 +6,9 @@ import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
-import javax.servlet.annotation.WebFilter;
 
-/** Ép UTF-8 cho mọi request/response để không lỗi tiếng Việt. */
-@WebFilter("/*")
+/** Ép UTF-8. Thứ tự chạy của các filter được khai báo trong web.xml. */
 public class EncodingFilter implements Filter {
-
     @Override
     public void doFilter(ServletRequest req, ServletResponse resp, FilterChain chain)
             throws IOException, ServletException {

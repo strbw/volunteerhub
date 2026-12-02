@@ -1,0 +1,57 @@
+package com.volunteerhub.filter;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import javax.servlet.Filter;
+import javax.servlet.FilterChain;
+import javax.servlet.ServletException;
+import javax.servlet.ServletRequest;
+import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+/**
+ * Chống CSRF: mỗi session có 1 token; mọi POST/PUT/DELETE phải gửi lại token
+ * qua field ẩn "_csrf" (hoặc header X-CSRF-Token). Form JSP: 
+ *   <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+ */
+public class CsrfFilter implements Filter {
+    private static final SecureRandom RND = new SecureRandom();
+
+    public static String newToken() {
+        byte[] b = new byte[32];
+        RND.nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest req = (HttpServletRequest) request;
+        HttpServletResponse resp = (HttpServletResponse) response;
+        String path = req.getRequestURI().substring(req.getContextPath().length());
+        if (path.startsWith("/assets/") || path.startsWith("/files/")) { chain.doFilter(req, resp); return; }
+
+        HttpSession session = req.getSession(true);
+        String token = (String) session.getAttribute("csrfToken");
+        if (token == null) {
+            token = newToken();
+            session.setAttribute("csrfToken", token);
+        }
+        String m = req.getMethod();
+        if ("POST".equals(m) || "PUT".equals(m) || "DELETE".equals(m)) {
+            String sent = req.getParameter("_csrf");
+            if (sent == null) sent = req.getHeader("X-CSRF-Token");
+            if (sent == null || !MessageDigest.isEqual(
+                    sent.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
+                resp.sendError(HttpServletResponse.SC_FORBIDDEN, "CSRF");
+                return;
+            }
+        }
+        chain.doFilter(req, resp);
+    }
+}

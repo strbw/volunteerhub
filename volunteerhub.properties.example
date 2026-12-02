@@ -20,3 +20,11 @@ DB_POOL_SIZE=5
 # DB_USE_SSL=false
 
 UPLOAD_DIR=C:/volunteerhub-uploads
+
+# ---- Quên mật khẩu qua email (bỏ trống SMTP_HOST = chế độ DEV: link được in ra Console Eclipse) ----
+APP_BASE_URL=http://localhost:8080/volunteerhub
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=587
+# SMTP_USER=email-cua-ban@gmail.com
+# SMTP_PASSWORD=mat-khau-ung-dung-16-ky-tu
+# SMTP_FROM=VolunteerHub <email-cua-ban@gmail.com>
