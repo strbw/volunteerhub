@@ -23,12 +23,18 @@
           <li class="nav-item"><a class="nav-link" href="${ctx}/">Trang chủ</a></li>
           <li class="nav-item"><a class="nav-link" href="${ctx}/campaigns">Chiến dịch</a></li>
         </ul>
-        <ul class="navbar-nav">
-          <%-- Module M1 sẽ gán sessionScope.currentUser khi đăng nhập --%>
+        <ul class="navbar-nav align-items-lg-center">
           <c:choose>
             <c:when test="${not empty sessionScope.currentUser}">
-              <li class="nav-item"><span class="navbar-text me-3"><c:out value="${sessionScope.currentUser.fullName}" /></span></li>
-              <li class="nav-item"><a class="nav-link" href="${ctx}/auth/logout">Đăng xuất</a></li>
+              <li class="nav-item"><a class="nav-link" href="${ctx}${sessionScope.currentUser.homePath}">Trang của tôi</a></li>
+              <li class="nav-item"><a class="nav-link" href="${ctx}/account/profile">Hồ sơ</a></li>
+              <li class="nav-item"><span class="navbar-text mx-2">Xin chào, <c:out value="${sessionScope.currentUser.fullName}" /></span></li>
+              <li class="nav-item">
+                <form method="post" action="${ctx}/auth/logout" class="d-inline">
+                  <input type="hidden" name="_csrf" value="<c:out value='${sessionScope.csrfToken}'/>">
+                  <button type="submit" class="btn btn-outline-light btn-sm">Đăng xuất</button>
+                </form>
+              </li>
             </c:when>
             <c:otherwise>
               <li class="nav-item"><a class="nav-link" href="${ctx}/auth/login">Đăng nhập</a></li>
@@ -41,13 +47,20 @@
   </nav>
 
   <main class="container py-4 flex-grow-1">
+    <c:if test="${not empty sessionScope.flash}">
+      <div class="alert alert-success"><c:out value="${sessionScope.flash}" /></div>
+      <c:remove var="flash" scope="session" />
+    </c:if>
+    <c:if test="${not empty sessionScope.flashError}">
+      <div class="alert alert-danger"><c:out value="${sessionScope.flashError}" /></div>
+      <c:remove var="flashError" scope="session" />
+    </c:if>
     <jsp:doBody />
   </main>
 
   <footer class="vh-footer py-3 text-center small">
     VolunteerHub &copy; 2026 - Đồ án môn học (Client/Server mô hình 3)
   </footer>
-
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
