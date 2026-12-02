@@ -2,8 +2,8 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <t:layout title="Quên mật khẩu">
-  <div class="row justify-content-center"><div class="col-md-5">
-    <h3 class="mb-3">Quên mật khẩu</h3>
+  <div class="row justify-content-center"><div class="col-md-5 vh-auth-panel">
+    <h1 class="mb-3">Quên mật khẩu</h1>
     <p class="text-muted">Nhập email đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu (hiệu lực 30 phút).</p>
     <form method="post" action="${pageContext.request.contextPath}/auth/forgot">
       <input type="hidden" name="_csrf" value="<c:out value='${sessionScope.csrfToken}'/>">

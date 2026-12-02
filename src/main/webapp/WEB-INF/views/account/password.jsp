@@ -3,7 +3,7 @@
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <t:layout title="Đổi mật khẩu">
   <div class="row justify-content-center"><div class="col-md-5">
-    <h3 class="mb-3">Đổi mật khẩu</h3>
+    <h1 class="mb-3">Đổi mật khẩu</h1>
     <c:if test="${not empty error}"><div class="alert alert-danger"><c:out value="${error}" /></div></c:if>
     <form method="post" action="${pageContext.request.contextPath}/account/password">
       <input type="hidden" name="_csrf" value="<c:out value='${sessionScope.csrfToken}'/>">

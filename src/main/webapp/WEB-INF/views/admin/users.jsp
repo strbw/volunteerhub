@@ -3,7 +3,7 @@
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <t:layout title="Quản lý người dùng">
-  <h3 class="mb-3">Quản lý người dùng</h3>
+  <h1 class="mb-3">Quản lý người dùng</h1>
   <div class="table-responsive">
     <table class="table table-striped align-middle">
       <thead><tr><th>ID</th><th>Email</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tạo</th><th></th></tr></thead>

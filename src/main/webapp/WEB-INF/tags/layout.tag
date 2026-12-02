@@ -9,14 +9,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><c:out value="${empty title ? 'VolunteerHub' : title}" /> | VolunteerHub</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="${ctx}/assets/css/style.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="${ctx}/assets/css/style.css?v=20261202" rel="stylesheet">
 </head>
 <body class="d-flex flex-column min-vh-100">
   <nav class="navbar navbar-expand-lg navbar-dark vh-navbar">
     <div class="container">
       <a class="navbar-brand fw-bold" href="${ctx}/">VolunteerHub</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
-        <span class="navbar-toggler-icon"></span>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Mở menu điều hướng">
+        <span class="vh-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
       </button>
       <div class="collapse navbar-collapse" id="nav">
         <ul class="navbar-nav me-auto">
@@ -62,5 +65,6 @@
     VolunteerHub &copy; 2026 - Đồ án môn học (Client/Server mô hình 3)
   </footer>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="${ctx}/assets/js/interface.js?v=20261202"></script>
 </body>
 </html>
