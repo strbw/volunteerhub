@@ -54,7 +54,8 @@ public class ExpenseServlet extends HttpServlet {
                 }
                 req.getSession().setAttribute("flash",id==0 ? "Đã thêm khoản chi và chứng từ." : "Đã cập nhật khoản chi.");
             } else throw new BusinessException("Thao tác không hợp lệ.");
-            resp.sendRedirect(req.getContextPath() + req.getServletPath());
+            String expensesPath = "ADMIN".equals(user(req).getRole()) ? "/admin/expenses" : "/org/expenses";
+            resp.sendRedirect(req.getContextPath() + expensesPath);
         } catch (SecurityException e) { resp.sendError(403); }
         catch (BusinessException e) {
             resp.setStatus(400); req.setAttribute("error",e.getMessage());
