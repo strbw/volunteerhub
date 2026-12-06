@@ -1,7 +1,12 @@
 package com.volunteerhub.dao;
 
+import com.volunteerhub.config.DBConnectionPool;
+import com.volunteerhub.model.Organization;
+import com.volunteerhub.util.DataAccessException;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class OrganizationDAO {
@@ -19,6 +24,29 @@ public class OrganizationDAO {
             ps.setBoolean(1, verified);
             ps.setLong(2, userId);
             ps.executeUpdate();
+        }
+    }
+
+    public Organization findByUserId(long userId) {
+        String sql = "SELECT id, user_id, org_name, description, address, license_file, verified "
+                + "FROM organizations WHERE user_id = ?";
+        try (Connection conn = DBConnectionPool.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                Organization o = new Organization();
+                o.setId(rs.getLong("id"));
+                o.setUserId(rs.getLong("user_id"));
+                o.setOrgName(rs.getString("org_name"));
+                o.setDescription(rs.getString("description"));
+                o.setAddress(rs.getString("address"));
+                o.setLicenseFile(rs.getString("license_file"));
+                o.setVerified(rs.getBoolean("verified"));
+                return o;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Không đọc được thông tin tổ chức: " + e.getMessage(), e);
         }
     }
 }

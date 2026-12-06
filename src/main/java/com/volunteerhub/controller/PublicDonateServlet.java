@@ -101,12 +101,26 @@ public class PublicDonateServlet extends HttpServlet {
 
     /** Chỉ cho phép redirect về đường dẫn nội bộ an toàn (tránh Open Redirect). */
     private String safeReturnPath(String path) {
-        if (path == null || !path.startsWith("/") || path.startsWith("//")
-                || path.contains("\r") || path.contains("\n")) {
+        if (path == null) {
             return null;
         }
-        if (path.startsWith("/campaigns/detail?") || path.startsWith("/donate?")) {
-            return path;
+        String[] parts = path.split("\\?", -1);
+        if (parts.length != 2) {
+            return null;
+        }
+        if ("/campaigns/detail".equals(parts[0]) && parts[1].startsWith("id=")) {
+            try {
+                return "/campaigns/detail?id=" + FinanceValidation.id(parts[1].substring(3));
+            } catch (BusinessException e) {
+                return null;
+            }
+        }
+        if ("/donate".equals(parts[0]) && parts[1].startsWith("campaignId=")) {
+            try {
+                return "/donate?campaignId=" + FinanceValidation.id(parts[1].substring(11));
+            } catch (BusinessException e) {
+                return null;
+            }
         }
         return null;
     }
