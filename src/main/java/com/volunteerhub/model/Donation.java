@@ -109,4 +109,8 @@ public class Donation {
 	public void setConfirmedAt(LocalDateTime confirmedAt) {
 		this.confirmedAt = confirmedAt;
 	}
+
+    private String campaignTitle;
+    public String getCampaignTitle() { return campaignTitle; }
+    public void setCampaignTitle(String value) { campaignTitle = value; }
 }

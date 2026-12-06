@@ -68,4 +68,46 @@ public class DonationDAO {
 
         return donation;
     }
+
+    public Donation find(Connection c, long id, boolean lock) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT * FROM donations WHERE id=?" + (lock ? " FOR UPDATE" : ""))) {
+            ps.setLong(1,id);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? mapRow(rs) : null; }
+        }
+    }
+    public List<Donation> list(Connection c, com.volunteerhub.dto.SessionUser user, boolean manage, long campaignId, String status) throws SQLException {
+        String sql = "SELECT d.*,c.title AS campaign_title FROM donations d JOIN campaigns c ON c.id=d.campaign_id JOIN organizations o ON o.id=c.org_id WHERE 1=1";
+        if (!manage) sql += " AND d.user_id=?";
+        else if (!"ADMIN".equals(user.getRole())) sql += " AND o.user_id=?";
+        if (campaignId > 0) sql += " AND d.campaign_id=?";
+        if (!status.isEmpty()) sql += " AND d.status=?";
+        List<Donation> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql + " ORDER BY d.id DESC")) {
+            int i=1;
+            if (!manage || !"ADMIN".equals(user.getRole())) ps.setLong(i++,user.getId());
+            if (campaignId > 0) ps.setLong(i++,campaignId);
+            if (!status.isEmpty()) ps.setString(i,status);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) { Donation d = mapRow(rs); d.setCampaignTitle(rs.getString("campaign_title")); result.add(d); }
+            }
+        }
+        return result;
+    }
+    public long insert(Connection c, Donation d) throws SQLException {
+        String sql = "INSERT INTO donations(campaign_id,user_id,donor_name,amount,message,is_anonymous,proof_image,status) VALUES(?,?,?,?,?,?,?,'PENDING')";
+        try (PreparedStatement ps = c.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            ps.setLong(1,d.getCampaignId()); ps.setLong(2,d.getUserId()); ps.setString(3,d.getDonorName());
+            ps.setBigDecimal(4,d.getAmount()); ps.setString(5,d.getMessage()); ps.setBoolean(6,d.isAnonymous()); ps.setString(7,d.getProofImage());
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) { if (rs.next()) return rs.getLong(1); }
+            throw new SQLException("Không lấy được mã quyên góp");
+        }
+    }
+    public boolean decide(Connection c, long id, String status) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE donations SET status=?,confirmed_at=CASE WHEN ?='CONFIRMED' THEN UTC_TIMESTAMP() ELSE NULL END WHERE id=? AND status='PENDING'")) {
+            ps.setString(1,status); ps.setString(2,status); ps.setLong(3,id);
+            return ps.executeUpdate()==1;
+        }
+    }
+
 }

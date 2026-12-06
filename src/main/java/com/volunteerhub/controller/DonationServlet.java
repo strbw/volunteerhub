@@ -1,65 +1,72 @@
 package com.volunteerhub.controller;
 
 import com.volunteerhub.dto.SessionUser;
-import com.volunteerhub.service.DonationService;
-import com.volunteerhub.util.BusinessException;
+import com.volunteerhub.service.FinanceService;
+import com.volunteerhub.util.*;
+import java.io.*;
+import javax.servlet.*;
+import javax.servlet.annotation.*;
+import javax.servlet.http.*;
 
-import java.io.IOException;
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
-
-@WebServlet("/admin/donations")
+@WebServlet({"/account/donations", "/admin/donations", "/org/donations"})
+@MultipartConfig(maxFileSize=5242880, maxRequestSize=6291456)
 public class DonationServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
-
-    private final DonationService service = new DonationService();
-
-    @Override
-    protected void doGet(HttpServletRequest request,
-                         HttpServletResponse response)
-            throws ServletException, IOException {
-
-        HttpSession session = request.getSession(false);
-        SessionUser currentUser = session == null ? null
-                : (SessionUser) session.getAttribute("currentUser");
-
-        if (currentUser == null) {
-            response.sendRedirect(
-                request.getContextPath() + "/auth/login");
-            return;
-        }
-
-        if (!"ADMIN".equals(currentUser.getRole())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-
-        String input = request.getParameter("campaignId");
-
-        if (input != null && !input.trim().isEmpty()) {
-            try {
-                long campaignId = Long.parseLong(input.trim());
-
-                request.setAttribute("donations",
-                    service.getDonationsForAdmin(currentUser, campaignId));
-                request.setAttribute("campaignId", campaignId);
-                request.setAttribute("searched", true);
-
-            } catch (NumberFormatException e) {
-                request.setAttribute("error",
-                    "Mã chiến dịch phải là số nguyên hợp lệ.");
-
-            } catch (BusinessException e) {
-                request.setAttribute("error", e.getMessage());
+    private final FinanceService service = new FinanceService();
+    private SessionUser user(HttpServletRequest req) { return (SessionUser) req.getSession().getAttribute("currentUser"); }
+    private boolean manage(HttpServletRequest req) { return !req.getServletPath().startsWith("/account/"); }
+    @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        try { show(req,resp); }
+        catch (SecurityException e) { resp.sendError(403); }
+        catch (BusinessException e) { resp.setStatus(400); req.setAttribute("error",e.getMessage()); view(req,resp); }
+    }
+    private void show(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        boolean manage = manage(req);
+        req.setAttribute("manage",manage);
+        req.setAttribute("campaigns",service.campaigns(user(req),manage));
+        String raw = req.getParameter("campaignId");
+        long campaignId = raw == null || raw.isBlank() ? 0 : FinanceValidation.id(raw);
+        String status = req.getParameter("status");
+        if (status == null) status = "";
+        req.setAttribute("donations",service.donations(user(req),manage,campaignId,status));
+        req.setAttribute("campaignId",campaignId);
+        req.setAttribute("status",status);
+        view(req,resp);
+    }
+    private void view(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        // Chỉ truyền mã đã kiểm tra sang JSP, tránh ép kiểu dữ liệu không hợp lệ trong EL.
+        long selectedCampaignId = 0;
+        try { selectedCampaignId = FinanceValidation.id(req.getParameter("campaignId")); }
+        catch (BusinessException ignored) { }
+        req.setAttribute("selectedCampaignId",selectedCampaignId);
+        req.getRequestDispatcher("/WEB-INF/views/finance/donations.jsp").forward(req,resp);
+    }
+    @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        try {
+            String action = req.getParameter("action");
+            if (manage(req)) {
+                if (!"decide".equals(action)) throw new BusinessException("Thao tác không hợp lệ.");
+                service.decide(user(req),FinanceValidation.id(req.getParameter("id")),req.getParameter("decision"));
+                req.getSession().setAttribute("flash","Đã cập nhật trạng thái quyên góp.");
+            } else {
+                if (!"donate".equals(action)) throw new BusinessException("Thao tác không hợp lệ.");
+                Part file = req.getContentType() != null && req.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data") ? req.getPart("proof") : null;
+                try (InputStream in = file == null || file.getSize() == 0 ? null : file.getInputStream()) {
+                    service.donate(user(req),FinanceValidation.id(req.getParameter("campaignId")),req.getParameter("amount"),
+                        req.getParameter("message"),"on".equals(req.getParameter("anonymous")),in);
+                }
+                req.getSession().setAttribute("flash","Đã ghi nhận quyên góp, đang chờ kiểm tra và xác nhận.");
             }
+            resp.sendRedirect(req.getContextPath() + req.getServletPath());
+        } catch (SecurityException e) { resp.sendError(403); }
+        catch (BusinessException e) {
+            resp.setStatus(400); req.setAttribute("error",e.getMessage());
+            req.setAttribute("manage",manage(req));
+            req.setAttribute("campaigns",service.campaigns(user(req),manage(req)));
+            req.setAttribute("donations",service.donations(user(req),manage(req),0,""));
+            view(req,resp);
+        } catch (IllegalStateException e) {
+            resp.sendError(413,"Chứng từ tối đa 5 MB.");
         }
-
-        request.getRequestDispatcher(
-            "/WEB-INF/views/admin/donations.jsp"
-        ).forward(request, response);
     }
 }
