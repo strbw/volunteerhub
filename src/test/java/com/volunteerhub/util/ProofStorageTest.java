@@ -30,4 +30,17 @@ class ProofStorageTest {
         assertNull(storage.resolve("avatars/123.jpg"));
         assertNull(storage.resolve("finance-proofs/../../file.png"));
     }
+    @Test void storesDonationProofUnderProofsAndEnforcesTwoMegabyteLimit() throws Exception {
+        ProofStorage storage = new ProofStorage(temp);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4,4,BufferedImage.TYPE_INT_RGB),"jpg",bytes);
+        String name = storage.save(new ByteArrayInputStream(bytes.toByteArray()), "proofs", ProofStorage.DONATION_MAX_BYTES);
+        assertTrue(name.startsWith("proofs/"));
+        assertTrue(name.endsWith(".jpg"));
+        assertNotNull(storage.resolve(name));
+        assertTrue(Files.isRegularFile(storage.resolve(name)));
+        assertThrows(BusinessException.class, () -> storage.save(
+            new ByteArrayInputStream(new byte[ProofStorage.DONATION_MAX_BYTES + 1]),
+            "proofs", ProofStorage.DONATION_MAX_BYTES));
+    }
 }

@@ -25,9 +25,7 @@
         <ul class="navbar-nav me-auto">
           <li class="nav-item"><a class="nav-link" href="${ctx}/">Trang chủ</a></li>
           <li class="nav-item"><a class="nav-link" href="${ctx}/campaigns">Chiến dịch</a></li>
-          <c:if test="${not empty sessionScope.currentUser}">
-            <li class="nav-item"><a class="nav-link" href="${ctx}/account/donations">Quyên góp</a></li>
-          </c:if>
+          <li class="nav-item"><a class="nav-link" href="${ctx}${empty sessionScope.currentUser ? '/donate' : '/account/donations'}">Quyên góp</a></li>
         </ul>
         <ul class="navbar-nav align-items-lg-center">
           <c:choose>

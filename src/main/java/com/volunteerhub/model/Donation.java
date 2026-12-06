@@ -2,6 +2,8 @@ package com.volunteerhub.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Date;
 
 /**
  *
@@ -113,4 +115,13 @@ public class Donation {
     private String campaignTitle;
     public String getCampaignTitle() { return campaignTitle; }
     public void setCampaignTitle(String value) { campaignTitle = value; }
+
+    /** Chuyển thời gian UTC sang java.util.Date để JSP định dạng theo Asia/Ho_Chi_Minh. */
+    public Date getCreatedAtDate() {
+        return createdAt == null ? null : Date.from(createdAt.toInstant(ZoneOffset.UTC));
+    }
+
+    public Date getConfirmedAtDate() {
+        return confirmedAt == null ? null : Date.from(confirmedAt.toInstant(ZoneOffset.UTC));
+    }
 }

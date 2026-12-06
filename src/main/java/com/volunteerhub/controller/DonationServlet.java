@@ -8,13 +8,27 @@ import javax.servlet.*;
 import javax.servlet.annotation.*;
 import javax.servlet.http.*;
 
-@WebServlet({"/account/donations", "/admin/donations", "/org/donations"})
+@WebServlet({
+    "/account/donations",
+    "/admin/donations",
+    "/admin/donations/confirm",
+    "/admin/donations/reject",
+    "/org/donations",
+    "/org/donations/confirm",
+    "/org/donations/reject"
+})
 @MultipartConfig(maxFileSize=5242880, maxRequestSize=6291456)
 public class DonationServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private final FinanceService service = new FinanceService();
     private SessionUser user(HttpServletRequest req) { return (SessionUser) req.getSession().getAttribute("currentUser"); }
     private boolean manage(HttpServletRequest req) { return !req.getServletPath().startsWith("/account/"); }
+    private String baseRoute(HttpServletRequest req) {
+        String path = req.getServletPath();
+        if (path.startsWith("/admin/")) return "/admin/donations";
+        if (path.startsWith("/org/")) return "/org/donations";
+        return "/account/donations";
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         try { show(req,resp); }
         catch (SecurityException e) { resp.sendError(403); }
@@ -29,6 +43,9 @@ public class DonationServlet extends HttpServlet {
         String status = req.getParameter("status");
         if (status == null) status = "";
         req.setAttribute("donations",service.donations(user(req),manage,campaignId,status));
+        if (manage && campaignId > 0) {
+            req.setAttribute("donationSummary", service.campaignSummary(campaignId));
+        }
         req.setAttribute("campaignId",campaignId);
         req.setAttribute("status",status);
         view(req,resp);
@@ -43,11 +60,30 @@ public class DonationServlet extends HttpServlet {
     }
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         try {
+            String path = req.getServletPath();
             String action = req.getParameter("action");
             if (manage(req)) {
-                if (!"decide".equals(action)) throw new BusinessException("Thao tác không hợp lệ.");
-                service.decide(user(req),FinanceValidation.id(req.getParameter("id")),req.getParameter("decision"));
-                req.getSession().setAttribute("flash","Đã cập nhật trạng thái quyên góp.");
+                String decision;
+                if (path.endsWith("/confirm")) {
+                    decision = "CONFIRMED";
+                } else if (path.endsWith("/reject")) {
+                    decision = "REJECTED";
+                } else if ("decide".equals(action)) {
+                    decision = req.getParameter("decision");
+                } else {
+                    throw new BusinessException("Thao tác không hợp lệ.");
+                }
+                service.decide(user(req),FinanceValidation.id(req.getParameter("id")),decision);
+                req.getSession().setAttribute("flash",
+                    "CONFIRMED".equals(decision) ? "Đã xác nhận khoản quyên góp." : "Đã từ chối khoản quyên góp.");
+                String backCampaign = req.getParameter("campaignId");
+                String suffix = "";
+                if (backCampaign != null && !backCampaign.isBlank()) {
+                    try { suffix = "?campaignId=" + FinanceValidation.id(backCampaign); }
+                    catch (BusinessException ignored) { }
+                }
+                resp.sendRedirect(req.getContextPath() + baseRoute(req) + suffix);
+                return;
             } else {
                 if (!"donate".equals(action)) throw new BusinessException("Thao tác không hợp lệ.");
                 Part file = req.getContentType() != null && req.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data") ? req.getPart("proof") : null;
@@ -57,16 +93,26 @@ public class DonationServlet extends HttpServlet {
                 }
                 req.getSession().setAttribute("flash","Đã ghi nhận quyên góp, đang chờ kiểm tra và xác nhận.");
             }
-            resp.sendRedirect(req.getContextPath() + req.getServletPath());
+            resp.sendRedirect(req.getContextPath() + baseRoute(req));
         } catch (SecurityException e) { resp.sendError(403); }
         catch (BusinessException e) {
             resp.setStatus(400); req.setAttribute("error",e.getMessage());
             req.setAttribute("manage",manage(req));
             req.setAttribute("campaigns",service.campaigns(user(req),manage(req)));
-            req.setAttribute("donations",service.donations(user(req),manage(req),0,""));
+            long filterCampaign = 0;
+            try {
+                String raw = req.getParameter("campaignId");
+                if (raw != null && !raw.isBlank()) filterCampaign = FinanceValidation.id(raw);
+            } catch (BusinessException ignored) { }
+            req.setAttribute("campaignId", filterCampaign);
+            req.setAttribute("status", "");
+            req.setAttribute("donations",service.donations(user(req),manage(req), manage(req) ? filterCampaign : 0, ""));
+            if (manage(req) && filterCampaign > 0) {
+                req.setAttribute("donationSummary", service.campaignSummary(filterCampaign));
+            }
             view(req,resp);
         } catch (IllegalStateException e) {
-            resp.sendError(413,"Chứng từ tối đa 5 MB.");
+            resp.sendError(413,"Chứng từ vượt quá dung lượng cho phép.");
         }
     }
 }

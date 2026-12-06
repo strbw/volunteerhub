@@ -1,10 +1,13 @@
 package com.volunteerhub.service;
 
 import com.volunteerhub.dao.*;
+import com.volunteerhub.dto.DonationSummary;
 import com.volunteerhub.dto.SessionUser;
 import com.volunteerhub.model.*;
 import com.volunteerhub.util.*;
 import java.io.InputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -12,6 +15,8 @@ import java.util.List;
 
 /** M3: nghiệp vụ và phân quyền; DAO chỉ thực hiện SQL. */
 public class FinanceService {
+    public static final String ANONYMOUS_LABEL = "Nhà hảo tâm ẩn danh";
+    private static final List<String> PUBLIC_CAMPAIGN_STATUSES = List.of("APPROVED", "ONGOING", "COMPLETED");
     private final DonationDAO donations = new DonationDAO();
     private final ExpenseDAO expenses = new ExpenseDAO();
     private final FinanceCampaignDAO campaigns = new FinanceCampaignDAO();
@@ -46,19 +51,80 @@ public class FinanceService {
             return donations.list(c,user,manage,campaignId,status);
         });
     }
+    public static int calculateProgressPercent(BigDecimal totalConfirmed, BigDecimal goalAmount) {
+        if (totalConfirmed == null || totalConfirmed.signum() <= 0
+                || goalAmount == null || goalAmount.signum() <= 0) {
+            return 0;
+        }
+        return totalConfirmed.multiply(BigDecimal.valueOf(100))
+                .divide(goalAmount, 0, RoundingMode.HALF_UP)
+                .intValue();
+    }
+    public static String publicDonorName(Donation d) {
+        if (d == null || d.isAnonymous()) return ANONYMOUS_LABEL;
+        String name = d.getDonorName();
+        return name == null || name.isBlank() ? ANONYMOUS_LABEL : name;
+    }
+    public FinanceCampaign publicCampaign(long campaignId) {
+        return Tx.run(c -> {
+            FinanceCampaign fc = campaigns.find(c, campaignId);
+            if (fc == null || !PUBLIC_CAMPAIGN_STATUSES.contains(fc.getStatus())) return null;
+            return fc;
+        });
+    }
+    public List<FinanceCampaign> publicAcceptingCampaigns() {
+        return Tx.run(campaigns::listPublicAccepting);
+    }
+    public DonationSummary campaignSummary(long campaignId) {
+        return Tx.run(c -> {
+            FinanceCampaign fc = campaign(c, campaignId);
+            BigDecimal total = donations.sumConfirmed(c, campaignId);
+            long count = donations.countConfirmed(c, campaignId);
+            int percent = calculateProgressPercent(total, fc.getGoalAmount());
+            return new DonationSummary(campaignId, total, fc.getGoalAmount(), percent, count);
+        });
+    }
+    public List<Donation> publicDonors(long campaignId) {
+        return Tx.run(c -> {
+            List<Donation> list = donations.findConfirmedByCampaign(c, campaignId);
+            for (Donation d : list) {
+                d.setDonorName(publicDonorName(d));
+                d.setUserId(null);
+                d.setProofImage(null);
+            }
+            return list;
+        });
+    }
     public long donate(SessionUser user, long campaignId, String amount, String message, boolean anonymous, InputStream proof) {
         requireLogin(user);
-        Donation d = new Donation(); d.setCampaignId(campaignId); d.setUserId(user.getId());
-        d.setDonorName(FinanceValidation.text(user.getFullName(),100,true));
-        d.setAmount(FinanceValidation.amount(amount)); d.setMessage(FinanceValidation.text(message,500,false)); d.setAnonymous(anonymous);
-        String stored = proofs.save(proof); d.setProofImage(stored);
+        return donate(user, null, campaignId, amount, message, anonymous, proof);
+    }
+    public long donate(SessionUser user, String guestDonorName, long campaignId, String amount, String message, boolean anonymous, InputStream proof) {
+        Donation d = new Donation();
+        d.setCampaignId(campaignId);
+        if (user != null) {
+            d.setUserId(user.getId());
+            d.setDonorName(FinanceValidation.text(user.getFullName(), 100, true));
+        } else {
+            d.setUserId(null);
+            String name = guestDonorName == null ? "" : guestDonorName.trim();
+            if (name.isEmpty() || name.length() > 100)
+                throw new BusinessException("Vui lòng nhập tên nhà hảo tâm (tối đa 100 ký tự).");
+            d.setDonorName(name);
+        }
+        d.setAmount(FinanceValidation.amount(amount));
+        d.setMessage(FinanceValidation.text(message, 500, false));
+        d.setAnonymous(anonymous);
+        String stored = proofs.save(proof, "proofs", ProofStorage.DONATION_MAX_BYTES);
+        d.setProofImage(stored);
         try {
             return Tx.run(c -> {
-                FinanceCampaign campaign = campaign(c,campaignId);
-                if (!List.of("APPROVED","ONGOING").contains(campaign.getStatus()))
+                FinanceCampaign campaign = campaign(c, campaignId);
+                if (!List.of("APPROVED", "ONGOING").contains(campaign.getStatus()))
                     throw new BusinessException("Chiến dịch này hiện không nhận quyên góp.");
-                long id = donations.insert(c,d);
-                audit.insert(c,user.getId(),"DONATION_CREATE","DONATION",id,"campaign=" + campaignId + "; amount=" + d.getAmount());
+                long id = donations.insert(c, d);
+                audit.insert(c, user == null ? null : user.getId(), "DONATION_CREATE", "DONATION", id,
+                    "campaign=" + campaignId + "; amount=" + d.getAmount());
                 return id;
             });
         } catch (RuntimeException e) { proofs.delete(stored); throw e; }
@@ -71,7 +137,8 @@ public class FinanceService {
             if (d == null) throw new BusinessException("Quyên góp không còn tồn tại.");
             requireOwner(user,campaign(c,d.getCampaignId()));
             if (!donations.decide(c,id,status)) throw new BusinessException("Quyên góp đã được xử lý. Vui lòng tải lại danh sách.");
-            audit.insert(c,user.getId(),"DONATION_" + status,"DONATION",id,"campaign=" + d.getCampaignId());
+            String auditAction = "CONFIRMED".equals(status) ? "DONATION_CONFIRM" : "DONATION_REJECT";
+            audit.insert(c,user.getId(),auditAction,"DONATION",id,"campaign=" + d.getCampaignId());
             return null;
         });
     }

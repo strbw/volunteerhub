@@ -1,10 +1,13 @@
 package com.volunteerhub.model;
 
+import java.math.BigDecimal;
+
 public class FinanceCampaign {
     private long id;
     private long ownerId;
     private String title;
     private String status;
+    private BigDecimal goalAmount;
     public long getId() { return id; }
     public void setId(long value) { this.id = value; }
     public long getOwnerId() { return ownerId; }
@@ -13,4 +16,6 @@ public class FinanceCampaign {
     public void setTitle(String value) { this.title = value; }
     public String getStatus() { return status; }
     public void setStatus(String value) { this.status = value; }
+    public BigDecimal getGoalAmount() { return goalAmount; }
+    public void setGoalAmount(BigDecimal value) { this.goalAmount = value; }
 }

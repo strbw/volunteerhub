@@ -4,11 +4,13 @@ import com.volunteerhub.config.DBConnectionPool;
 import com.volunteerhub.model.Donation;
 import com.volunteerhub.util.DataAccessException;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -96,7 +98,10 @@ public class DonationDAO {
     public long insert(Connection c, Donation d) throws SQLException {
         String sql = "INSERT INTO donations(campaign_id,user_id,donor_name,amount,message,is_anonymous,proof_image,status) VALUES(?,?,?,?,?,?,?,'PENDING')";
         try (PreparedStatement ps = c.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
-            ps.setLong(1,d.getCampaignId()); ps.setLong(2,d.getUserId()); ps.setString(3,d.getDonorName());
+            ps.setLong(1,d.getCampaignId());
+            if (d.getUserId() == null) ps.setNull(2, Types.BIGINT);
+            else ps.setLong(2, d.getUserId());
+            ps.setString(3,d.getDonorName());
             ps.setBigDecimal(4,d.getAmount()); ps.setString(5,d.getMessage()); ps.setBoolean(6,d.isAnonymous()); ps.setString(7,d.getProofImage());
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) { if (rs.next()) return rs.getLong(1); }
@@ -108,6 +113,29 @@ public class DonationDAO {
             ps.setString(1,status); ps.setString(2,status); ps.setLong(3,id);
             return ps.executeUpdate()==1;
         }
+    }
+    public BigDecimal sumConfirmed(Connection c, long campaignId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(SUM(amount), 0) FROM donations WHERE campaign_id=? AND status='CONFIRMED'")) {
+            ps.setLong(1, campaignId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBigDecimal(1) != null ? rs.getBigDecimal(1) : BigDecimal.ZERO;
+            }
+        }
+    }
+    public long countConfirmed(Connection c, long campaignId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM donations WHERE campaign_id=? AND status='CONFIRMED'")) {
+            ps.setLong(1, campaignId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getLong(1) : 0L; }
+        }
+    }
+    public List<Donation> findConfirmedByCampaign(Connection c, long campaignId) throws SQLException {
+        String sql = "SELECT * FROM donations WHERE campaign_id=? AND status='CONFIRMED' ORDER BY confirmed_at DESC, id DESC";
+        List<Donation> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, campaignId);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) result.add(mapRow(rs)); }
+        }
+        return result;
     }
 
 }
