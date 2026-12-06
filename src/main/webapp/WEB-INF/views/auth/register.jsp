@@ -3,8 +3,8 @@
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <t:layout title="Đăng ký">
   <div class="row justify-content-center">
-    <div class="col-md-6">
-      <h3 class="mb-3">Đăng ký tài khoản</h3>
+    <div class="col-md-6 vh-auth-panel">
+      <h1 class="mb-3">Đăng ký tài khoản</h1>
       <c:if test="${not empty error}"><div class="alert alert-danger"><c:out value="${error}" /></div></c:if>
       <form method="post" action="${pageContext.request.contextPath}/auth/register">
         <input type="hidden" name="_csrf" value="<c:out value='${sessionScope.csrfToken}'/>">

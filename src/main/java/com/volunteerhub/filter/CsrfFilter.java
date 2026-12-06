@@ -44,7 +44,23 @@ public class CsrfFilter implements Filter {
         }
         String m = req.getMethod();
         if ("POST".equals(m) || "PUT".equals(m) || "DELETE".equals(m)) {
-            String sent = req.getParameter("_csrf");
+            String sent;
+            try {
+                // Buộc Tomcat đọc multipart trước: getParameter có thể nuốt lỗi vượt dung lượng.
+                if (req.getContentType() != null && req.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data"))
+                    req.getParts();
+                sent = req.getParameter("_csrf");
+            } catch (ServletException e) {
+                resp.sendError(400, "Biểu mẫu tải file không hợp lệ.");
+                return;
+            }
+            catch (IllegalStateException e) {
+                if (req.getContentType() != null && req.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")) {
+                    resp.sendError(413, "File tải lên vượt quá dung lượng cho phép.");
+                    return;
+                }
+                throw e;
+            }
             if (sent == null) sent = req.getHeader("X-CSRF-Token");
             if (sent == null || !MessageDigest.isEqual(
                     sent.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {

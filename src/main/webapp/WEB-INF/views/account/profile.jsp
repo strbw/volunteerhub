@@ -4,7 +4,7 @@
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
 <t:layout title="Hồ sơ cá nhân">
-  <h3 class="mb-4">Hồ sơ cá nhân</h3>
+  <h1 class="mb-4">Hồ sơ cá nhân</h1>
   <div class="row g-4">
     <div class="col-md-4 text-center">
       <c:choose>

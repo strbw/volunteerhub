@@ -2,8 +2,8 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <t:layout title="Đặt lại mật khẩu">
-  <div class="row justify-content-center"><div class="col-md-5">
-    <h3 class="mb-3">Đặt lại mật khẩu</h3>
+  <div class="row justify-content-center"><div class="col-md-5 vh-auth-panel">
+    <h1 class="mb-3">Đặt lại mật khẩu</h1>
     <c:if test="${not empty error}"><div class="alert alert-danger"><c:out value="${error}" /></div></c:if>
     <c:choose>
       <c:when test="${not empty token}">
