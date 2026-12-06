@@ -108,19 +108,20 @@ public class PublicDonateServlet extends HttpServlet {
         if (parts.length != 2) {
             return null;
         }
-        String parameter;
         if ("/campaigns/detail".equals(parts[0]) && parts[1].startsWith("id=")) {
-            parameter = "id=";
-        } else if ("/donate".equals(parts[0]) && parts[1].startsWith("campaignId=")) {
-            parameter = "campaignId=";
-        } else {
-            return null;
+            try {
+                return "/campaigns/detail?id=" + FinanceValidation.id(parts[1].substring(3));
+            } catch (BusinessException e) {
+                return null;
+            }
         }
-        try {
-            long id = FinanceValidation.id(parts[1].substring(parameter.length()));
-            return parts[0] + "?" + parameter + id;
-        } catch (BusinessException e) {
-            return null;
+        if ("/donate".equals(parts[0]) && parts[1].startsWith("campaignId=")) {
+            try {
+                return "/donate?campaignId=" + FinanceValidation.id(parts[1].substring(11));
+            } catch (BusinessException e) {
+                return null;
+            }
         }
+        return null;
     }
 }
