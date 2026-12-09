@@ -4,8 +4,9 @@
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
 <t:layout title="${campaign.title}">
-  <div class="mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <a class="btn btn-outline-secondary btn-sm" href="${ctx}/campaigns">&larr; Quay lại danh sách chiến dịch</a>
+    <a class="btn btn-outline-primary btn-sm" href="${ctx}/campaigns/finance?id=${campaign.id}">Xem sao kê thu – chi công khai</a>
   </div>
 
   <div class="row g-4">
@@ -57,6 +58,8 @@
     </div>
 
     <div class="col-lg-4">
+      <%-- Nút đăng ký tham gia (khách / tình nguyện viên / tổ chức đều có thông báo phù hợp) --%>
+      <jsp:include page="/WEB-INF/views/fragments/register-box.jsp" />
       <c:choose>
         <c:when test="${hasDonateFragment}">
           <jsp:include page="/WEB-INF/views/fragments/donate-form.jsp" />

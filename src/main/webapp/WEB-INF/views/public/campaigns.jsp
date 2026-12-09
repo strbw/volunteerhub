@@ -85,7 +85,10 @@
                   Mục tiêu: <strong><fmt:formatNumber value="${c.goalAmount}" type="number" groupingUsed="true" /> đ</strong>
                   &middot; Cần <strong><c:out value="${c.quota}" /></strong> TNV
                 </p>
-                <a class="btn btn-outline-success btn-sm w-100" href="${ctx}/campaigns/detail?id=${c.id}">Xem chi tiết</a>
+                <div class="d-flex gap-2">
+                  <a class="btn btn-outline-success btn-sm flex-grow-1" href="${ctx}/campaigns/detail?id=${c.id}">Xem chi tiết</a>
+                  <a class="btn btn-outline-secondary btn-sm" href="${ctx}/campaigns/finance?id=${c.id}">Tài chính</a>
+                </div>
               </div>
             </div>
           </div>

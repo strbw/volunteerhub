@@ -2,6 +2,7 @@ package com.volunteerhub.dao;
 
 import com.volunteerhub.dto.SessionUser;
 import com.volunteerhub.model.Expense;
+import java.math.BigDecimal;
 import java.sql.*;
 import java.util.*;
 
@@ -10,6 +11,23 @@ public class ExpenseDAO {
         try (PreparedStatement ps = c.prepareStatement("SELECT * FROM expenses WHERE id=?" + (lock ? " FOR UPDATE" : ""))) {
             ps.setLong(1,id);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? map(rs) : null; }
+        }
+    }
+    public List<Expense> findByCampaign(Connection c, long campaignId) throws SQLException {
+        String sql = "SELECT * FROM expenses WHERE campaign_id=? ORDER BY spent_date DESC, id DESC";
+        List<Expense> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, campaignId);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) result.add(map(rs)); }
+        }
+        return result;
+    }
+    public BigDecimal sumByCampaign(Connection c, long campaignId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE campaign_id=?")) {
+            ps.setLong(1, campaignId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBigDecimal(1) != null ? rs.getBigDecimal(1) : BigDecimal.ZERO;
+            }
         }
     }
     public List<Expense> list(Connection c, SessionUser user, long campaignId) throws SQLException {
