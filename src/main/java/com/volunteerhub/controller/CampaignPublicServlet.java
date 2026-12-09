@@ -3,6 +3,7 @@ package com.volunteerhub.controller;
 import com.volunteerhub.dto.PageResult;
 import com.volunteerhub.model.Campaign;
 import com.volunteerhub.service.CampaignService;
+import com.volunteerhub.service.FinanceService;
 
 import java.io.IOException;
 import javax.servlet.ServletException;
@@ -16,6 +17,7 @@ import javax.servlet.http.HttpServletResponse;
 public class CampaignPublicServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private final CampaignService service = new CampaignService();
+    private final FinanceService financeService = new FinanceService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -59,6 +61,10 @@ public class CampaignPublicServlet extends HttpServlet {
         boolean hasDonateFragment = getServletContext().getResource("/WEB-INF/views/fragments/donate-form.jsp") != null;
         req.setAttribute("campaign", campaign);
         req.setAttribute("hasDonateFragment", hasDonateFragment);
+        // Tổng thu (chỉ khoản CONFIRMED), danh sách nhà hảo tâm công khai, và nơi quay lại sau khi quyên góp.
+        req.setAttribute("donationSummary", financeService.campaignSummary(id));
+        req.setAttribute("publicDonors", financeService.publicDonors(id));
+        req.setAttribute("donateReturnTo", "/campaigns/detail?id=" + id);
         req.getRequestDispatcher("/WEB-INF/views/public/campaign-detail.jsp").forward(req, resp);
     }
 

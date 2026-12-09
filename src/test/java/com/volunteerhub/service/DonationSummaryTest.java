@@ -39,4 +39,13 @@ class DonationSummaryTest {
         blank.setAnonymous(false);
         assertEquals("Nhà hảo tâm ẩn danh", FinanceService.publicDonorName(blank));
     }
+
+    @Test
+    void calculatesBalanceSafely() {
+        assertEquals(new BigDecimal("6000000"),
+                FinanceService.calculateBalance(new BigDecimal("10000000"), new BigDecimal("4000000")));
+        assertEquals(new BigDecimal("10000000"),
+                FinanceService.calculateBalance(new BigDecimal("10000000"), null));
+        assertEquals(BigDecimal.ZERO, FinanceService.calculateBalance(null, null));
+    }
 }

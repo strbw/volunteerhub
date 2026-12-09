@@ -22,6 +22,14 @@ public class FinanceCampaignDAO {
         }
         return result;
     }
+    public List<FinanceCampaign> listPublicAll(Connection c) throws SQLException {
+        List<FinanceCampaign> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(SELECT + "WHERE c.status IN ('APPROVED','ONGOING','COMPLETED') ORDER BY c.id DESC");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) result.add(map(rs));
+        }
+        return result;
+    }
     public List<FinanceCampaign> list(Connection c, SessionUser user, boolean manage) throws SQLException {
         String where = manage ? ("ADMIN".equals(user.getRole()) ? "" : "WHERE o.user_id=? ")
                 : "WHERE c.status IN ('APPROVED','ONGOING') ";

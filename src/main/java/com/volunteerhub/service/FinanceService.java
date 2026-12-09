@@ -1,6 +1,7 @@
 package com.volunteerhub.service;
 
 import com.volunteerhub.dao.*;
+import com.volunteerhub.dto.CampaignFinanceReport;
 import com.volunteerhub.dto.DonationSummary;
 import com.volunteerhub.dto.SessionUser;
 import com.volunteerhub.model.*;
@@ -22,6 +23,7 @@ public class FinanceService {
     private final FinanceCampaignDAO campaigns = new FinanceCampaignDAO();
     private final AuditDAO audit = new AuditDAO();
     private final ProofStorage proofs = new ProofStorage();
+    private final NotificationService notifications = new NotificationService();
 
     public static void requireManager(SessionUser user) {
         if (user == null || !("ADMIN".equals(user.getRole()) || "ORG".equals(user.getRole())))
@@ -75,6 +77,40 @@ public class FinanceService {
     public List<FinanceCampaign> publicAcceptingCampaigns() {
         return Tx.run(campaigns::listPublicAccepting);
     }
+    public List<FinanceCampaign> publicFinanceCampaigns() {
+        return Tx.run(campaigns::listPublicAll);
+    }
+    public static BigDecimal calculateBalance(BigDecimal totalConfirmed, BigDecimal totalExpense) {
+        BigDecimal income = totalConfirmed == null ? BigDecimal.ZERO : totalConfirmed;
+        BigDecimal spent = totalExpense == null ? BigDecimal.ZERO : totalExpense;
+        return income.subtract(spent);
+    }
+    public CampaignFinanceReport publicFinance(long campaignId) {
+        return Tx.run(c -> {
+            FinanceCampaign fc = campaigns.find(c, campaignId);
+            if (fc == null || !PUBLIC_CAMPAIGN_STATUSES.contains(fc.getStatus())) return null;
+            BigDecimal totalConfirmed = donations.sumConfirmed(c, campaignId);
+            long confirmedCount = donations.countConfirmed(c, campaignId);
+            int percent = calculateProgressPercent(totalConfirmed, fc.getGoalAmount());
+            DonationSummary summary = new DonationSummary(campaignId, totalConfirmed, fc.getGoalAmount(), percent, confirmedCount);
+
+            BigDecimal totalExpense = expenses.sumByCampaign(c, campaignId);
+            BigDecimal balance = calculateBalance(totalConfirmed, totalExpense);
+
+            List<Donation> donorList = donations.findConfirmedByCampaign(c, campaignId);
+            for (Donation d : donorList) {
+                d.setDonorName(publicDonorName(d));
+                d.setUserId(null);
+                d.setProofImage(null);
+            }
+            List<Expense> expenseList = expenses.findByCampaign(c, campaignId);
+            for (Expense e : expenseList) {
+                e.setProofImage(null);
+                e.setCreatedBy(0);
+            }
+            return new CampaignFinanceReport(fc, summary, totalExpense, balance, donorList, expenseList);
+        });
+    }
     public DonationSummary campaignSummary(long campaignId) {
         return Tx.run(c -> {
             FinanceCampaign fc = campaign(c, campaignId);
@@ -125,6 +161,10 @@ public class FinanceService {
                 long id = donations.insert(c, d);
                 audit.insert(c, user == null ? null : user.getId(), "DONATION_CREATE", "DONATION", id,
                     "campaign=" + campaignId + "; amount=" + d.getAmount());
+                notifications.notify(c, campaign.getOwnerId(),
+                    "Có khoản quyên góp mới " + d.getAmount().toPlainString() + "đ cho chiến dịch \""
+                        + campaign.getTitle() + "\" đang chờ xác nhận.",
+                    "/org/donations?campaignId=" + campaignId);
                 return id;
             });
         } catch (RuntimeException e) { proofs.delete(stored); throw e; }
@@ -135,10 +175,18 @@ public class FinanceService {
         Tx.run(c -> {
             Donation d = donations.find(c,id,true);
             if (d == null) throw new BusinessException("Quyên góp không còn tồn tại.");
-            requireOwner(user,campaign(c,d.getCampaignId()));
+            FinanceCampaign camp = campaign(c, d.getCampaignId());
+            requireOwner(user, camp);
+            FinanceRules.assertNotLocked(c, d.getCampaignId());   // chiến dịch COMPLETED: khóa thu chi
             if (!donations.decide(c,id,status)) throw new BusinessException("Quyên góp đã được xử lý. Vui lòng tải lại danh sách.");
             String auditAction = "CONFIRMED".equals(status) ? "DONATION_CONFIRM" : "DONATION_REJECT";
             audit.insert(c,user.getId(),auditAction,"DONATION",id,"campaign=" + d.getCampaignId());
+            if (d.getUserId() != null) {
+                notifications.notify(c, d.getUserId(),
+                    "Khoản quyên góp " + d.getAmount().toPlainString() + "đ cho chiến dịch \""
+                        + camp.getTitle() + "\" đã được " + ("CONFIRMED".equals(status) ? "xác nhận." : "từ chối."),
+                    "/account/donations");
+            }
             return null;
         });
     }
@@ -174,6 +222,8 @@ public class FinanceService {
                 } else {
                     requireOwner(user,campaign(c,campaignId)); value.setCampaignId(campaignId); value.setCreatedBy(user.getId());
                 }
+                // Luật tài chính: chiến dịch COMPLETED bị khóa; tổng chi không vượt tổng thu đã xác nhận.
+                FinanceRules.assertCanSpend(c, value.getCampaignId(), value.getAmount(), id > 0 ? id : 0);
                 value.setProofImage(stored == null ? oldProof[0] : stored);
                 if (value.getProofImage() == null) throw new BusinessException("Khoản chi phải có ảnh chứng từ.");
                 if (id > 0) expenses.update(c,value); else value.setId(expenses.insert(c,value));
@@ -189,6 +239,7 @@ public class FinanceService {
         requireManager(user);
         String old = Tx.run(c -> {
             Expense e = checkedExpense(c,user,id,true);
+            FinanceRules.assertNotLocked(c, e.getCampaignId());   // chiến dịch COMPLETED: không xóa được
             expenses.delete(c,id);
             audit.insert(c,user.getId(),"EXPENSE_DELETE","EXPENSE",id,
                 "campaign=" + e.getCampaignId() + "; amount=" + e.getAmount() + "; title=" + e.getTitle());

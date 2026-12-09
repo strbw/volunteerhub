@@ -27,6 +27,15 @@ public class OrganizationDAO {
         }
     }
 
+    public Long findUserIdByOrgId(Connection c, long orgId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT user_id FROM organizations WHERE id = ?")) {
+            ps.setLong(1, orgId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Long.valueOf(rs.getLong(1)) : null;
+            }
+        }
+    }
+
     public Organization findByUserId(long userId) {
         String sql = "SELECT id, user_id, org_name, description, address, license_file, verified "
                 + "FROM organizations WHERE user_id = ?";

@@ -28,6 +28,19 @@ public class CsrfFilter implements Filter {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
+    /** Đọc _csrf trực tiếp từ query string (không đụng tới body multipart đã lỗi) và so với token của session. */
+    private static boolean tokenInQuery(HttpServletRequest req, String token) {
+        String q = req.getQueryString();
+        if (q == null) return false;
+        for (String pair : q.split("&")) {
+            if (pair.startsWith("_csrf=")) {
+                String v = java.net.URLDecoder.decode(pair.substring(6), StandardCharsets.UTF_8);
+                return MessageDigest.isEqual(v.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return false;
+    }
+
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
@@ -56,6 +69,12 @@ public class CsrfFilter implements Filter {
             }
             catch (IllegalStateException e) {
                 if (req.getContentType() != null && req.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")) {
+                    // Ảnh đại diện: nếu token (đặt trên URL) hợp lệ thì báo lỗi ngay trên trang hồ sơ thay vì trang 413 chung.
+                    if ("/account/avatar".equals(path) && tokenInQuery(req, token)) {
+                        session.setAttribute("flashError", "Ảnh quá lớn (tối đa 2MB).");
+                        resp.sendRedirect(req.getContextPath() + "/account/profile");
+                        return;
+                    }
                     resp.sendError(413, "File tải lên vượt quá dung lượng cho phép.");
                     return;
                 }

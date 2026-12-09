@@ -55,12 +55,13 @@
                 </td>
                 <td>
                   <c:choose>
-                    <c:when test="${c.status == 'APPROVED'}"><span class="badge text-bg-success">APPROVED</span></c:when>
-                    <c:when test="${c.status == 'ONGOING'}"><span class="badge text-bg-primary">ONGOING</span></c:when>
-                    <c:when test="${c.status == 'COMPLETED'}"><span class="badge text-bg-secondary">COMPLETED</span></c:when>
-                    <c:when test="${c.status == 'PENDING'}"><span class="badge text-bg-warning">PENDING</span></c:when>
-                    <c:when test="${c.status == 'REJECTED'}"><span class="badge text-bg-danger">REJECTED</span></c:when>
-                    <c:when test="${c.status == 'CANCELLED'}"><span class="badge text-bg-dark">CANCELLED</span></c:when>
+                    <c:when test="${c.status == 'APPROVED'}"><span class="badge text-bg-success">Đã duyệt</span></c:when>
+                    <c:when test="${c.status == 'ONGOING'}"><span class="badge text-bg-primary">Đang diễn ra</span></c:when>
+                    <c:when test="${c.status == 'COMPLETED'}"><span class="badge text-bg-secondary">Hoàn thành</span></c:when>
+                    <c:when test="${c.status == 'PENDING'}"><span class="badge text-bg-warning">Chờ duyệt</span></c:when>
+                    <c:when test="${c.status == 'REJECTED'}"><span class="badge text-bg-danger">Bị từ chối</span></c:when>
+                    <c:when test="${c.status == 'CANCELLED'}"><span class="badge text-bg-dark">Đã hủy</span></c:when>
+                    <c:when test="${c.status == 'DRAFT'}"><span class="badge text-bg-light border text-dark">Nháp</span></c:when>
                     <c:otherwise><span class="badge text-bg-light border text-dark"><c:out value="${c.status}" /></span></c:otherwise>
                   </c:choose>
                 </td>

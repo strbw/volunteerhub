@@ -25,12 +25,21 @@
         <ul class="navbar-nav me-auto">
           <li class="nav-item"><a class="nav-link" href="${ctx}/">Trang chủ</a></li>
           <li class="nav-item"><a class="nav-link" href="${ctx}/campaigns">Chiến dịch</a></li>
+          <li class="nav-item"><a class="nav-link" href="${ctx}/campaigns/finance">Tài chính</a></li>
           <li class="nav-item"><a class="nav-link" href="${ctx}${empty sessionScope.currentUser ? '/donate' : '/account/donations'}">Quyên góp</a></li>
         </ul>
         <ul class="navbar-nav align-items-lg-center">
           <c:choose>
             <c:when test="${not empty sessionScope.currentUser}">
               <li class="nav-item"><a class="nav-link" href="${ctx}${sessionScope.currentUser.homePath}">Trang của tôi</a></li>
+              <c:if test="${sessionScope.currentUser.role == 'ADMIN' || sessionScope.currentUser.role == 'ORG'}">
+                <li class="nav-item"><a class="nav-link" href="${ctx}${sessionScope.currentUser.role == 'ADMIN' ? '/admin/stats' : '/org/stats'}">Thống kê</a></li>
+              </c:if>
+              <li class="nav-item">
+                <a class="nav-link" href="${ctx}/account/notifications">
+                  Thông báo<c:if test="${unreadNotificationCount != null && unreadNotificationCount > 0}"> <span class="badge text-bg-warning ms-1"><c:out value="${unreadNotificationCount}" /></span></c:if>
+                </a>
+              </li>
               <li class="nav-item"><a class="nav-link" href="${ctx}/account/profile">Hồ sơ</a></li>
               <li class="nav-item"><span class="navbar-text mx-2">Xin chào, <c:out value="${sessionScope.currentUser.fullName}" /></span></li>
               <li class="nav-item">

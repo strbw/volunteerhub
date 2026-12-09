@@ -80,6 +80,10 @@ public class PublicDonateServlet extends HttpServlet {
         } catch (BusinessException e) {
             resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             req.setAttribute("error", e.getMessage());
+            String returnTo = safeReturnPath(req.getParameter("returnTo"));
+            if (returnTo != null) {
+                req.setAttribute("donateReturnTo", returnTo);
+            }
             req.setAttribute("acceptingCampaigns", service.publicAcceptingCampaigns());
             if (campaignId > 0) {
                 FinanceCampaign campaign = service.publicCampaign(campaignId);

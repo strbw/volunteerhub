@@ -42,6 +42,7 @@ public class CampaignService {
     private final OrganizationDAO orgDAO = new OrganizationDAO();
     private final CategoryDAO categoryDAO = new CategoryDAO();
     private final AuditDAO auditDAO = new AuditDAO();
+    private final NotificationService notificationService = new NotificationService();
 
     public static boolean canEdit(String status) {
         return "DRAFT".equals(status) || "REJECTED".equals(status);
@@ -271,6 +272,12 @@ public class CampaignService {
             campaignDAO.updateStatus(c, existing.getId(), "APPROVED", null);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_APPROVE", "CAMPAIGN", existing.getId(),
                     truncate(existing.getTitle(), 500));
+            Long ownerUserId = orgDAO.findUserIdByOrgId(c, existing.getOrgId());
+            if (ownerUserId != null) {
+                notificationService.notify(c, ownerUserId,
+                        "Chiến dịch \"" + existing.getTitle() + "\" đã được duyệt.",
+                        "/org/campaigns");
+            }
             return null;
         });
     }
@@ -295,6 +302,12 @@ public class CampaignService {
         Tx.run(c -> {
             campaignDAO.updateStatus(c, existing.getId(), "REJECTED", trimmedReason);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_REJECT", "CAMPAIGN", existing.getId(), trimmedReason);
+            Long ownerUserId = orgDAO.findUserIdByOrgId(c, existing.getOrgId());
+            if (ownerUserId != null) {
+                notificationService.notify(c, ownerUserId,
+                        "Chiến dịch \"" + existing.getTitle() + "\" bị từ chối: " + trimmedReason,
+                        "/org/campaigns/edit?id=" + existing.getId());
+            }
             return null;
         });
     }
