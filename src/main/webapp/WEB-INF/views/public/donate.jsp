@@ -44,7 +44,7 @@
     </c:when>
     <c:otherwise>
       <div class="alert alert-light border">
-        Hãy chọn một chiến dịch ở trên (hoặc truy cập trực tiếp <code>/donate?campaignId=1</code>) để xem tổng thu, danh sách nhà hảo tâm và gửi quyên góp.
+        Hãy chọn một chiến dịch ở trên để xem tổng thu, danh sách nhà hảo tâm và gửi quyên góp.
       </div>
     </c:otherwise>
   </c:choose>
