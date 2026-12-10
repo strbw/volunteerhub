@@ -1,0 +1,67 @@
+name: VolunteerHub CI/CD
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  test-and-package:
+    name: Build & Unit Tests (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21 & Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run unit tests
+        run: mvn -B test
+
+      - name: Package WAR
+        run: mvn -B package -DskipTests
+
+      - name: Upload WAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: volunteerhub-war
+          path: target/volunteerhub.war
+          retention-days: 7
+
+  docker-build-and-deploy:
+    name: Docker Build & Deploy
+    needs: test-and-package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Verify Docker image build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: volunteerhub:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trigger Cloud Deploy Hook (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then
+            curl -fsSL -X POST "$DEPLOY_HOOK"
+            echo "Triggered cloud deploy hook successfully."
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret is not set; skipping webhook."
+          fi

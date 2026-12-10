@@ -1,0 +1,3 @@
+# --- thêm vào cuối file .gitignore ---
+volunteerhub.properties
+*.properties.local

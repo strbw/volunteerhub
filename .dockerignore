@@ -1,0 +1,17 @@
+.git/
+.gitignore
+.settings/
+.project
+.classpath
+.idea/
+*.iml
+target/
+bin/
+*.class
+*.log
+.env
+*.properties
+!pom.xml
+uploads/
+volunteerhub-uploads/
+docs/*.pdf

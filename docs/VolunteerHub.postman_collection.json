@@ -1,0 +1,1093 @@
+{
+  "info": {
+    "name": "VolunteerHub API & Endpoint Tests (Week 8)",
+    "_postman_id": "8e4f7b1a-5c2d-4e9b-9a1f-2b6c8d9e0f1a",
+    "description": "Bộ Postman Collection kiểm thử toàn bộ endpoint M1–M4 và bảo mật (CSRF, Role, IDOR, 404) của dự án VolunteerHub (Tomcat 9). Mật khẩu chung dữ liệu mẫu: Vh@12345. Script ở cấp Collection tự động trích xuất _csrf từ mọi trang HTML trả về vào biến {{csrfToken}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/volunteerhub" },
+    { "key": "csrfToken", "value": "" },
+    { "key": "password", "value": "Vh@12345" },
+    { "key": "campaignId", "value": "1" },
+    { "key": "ongoingCampaignId", "value": "2" },
+    { "key": "completedCampaignId", "value": "3" },
+    { "key": "pendingCampaignId", "value": "4" },
+    { "key": "draftCampaignId", "value": "5" },
+    { "key": "registrationId", "value": "2" },
+    { "key": "notificationId", "value": "1" },
+    { "key": "donationId", "value": "3" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const body = pm.response.text() || '';",
+          "const m = body.match(/name=[\"']_csrf[\"']\\s+value=[\"']([^\"']+)[\"']/i);",
+          "if (m && m[1]) {",
+          "    pm.collectionVariables.set('csrfToken', m[1]);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health & Home",
+      "item": [
+        {
+          "name": "GET /health (App alive)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains VolunteerHub OK', () => pm.expect(pm.response.text()).to.include('VolunteerHub OK'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /health?db=1 (DB connection)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health?db=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('DB OK', () => pm.expect(pm.response.text()).to.include('DB OK'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET / (Home page)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - M1 Auth & Account",
+      "item": [
+        {
+          "name": "GET /auth/login (Lấy JSESSIONID + _csrf)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Captured csrfToken', () => pm.expect(pm.collectionVariables.get('csrfToken')).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login (ADMIN - admin@vh.com)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "email", "value": "admin@vh.com" },
+                { "key": "password", "value": "{{password}}" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeded (200/302)', () => pm.expect(pm.response.code).to.be.oneOf([200, 302]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/login (ORG 1 - org@vh.com)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "email", "value": "org@vh.com" },
+                { "key": "password", "value": "{{password}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /auth/login (ORG 2 - org2@vh.com)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "email", "value": "org2@vh.com" },
+                { "key": "password", "value": "{{password}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /auth/login (VOLUNTEER 1 - vol@vh.com)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "email", "value": "vol@vh.com" },
+                { "key": "password", "value": "{{password}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /auth/register",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "GET /auth/forgot",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/forgot"
+          }
+        },
+        {
+          "name": "GET /account/profile (Logged-in)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/account/profile"
+          }
+        },
+        {
+          "name": "POST /account/profile (Update profile)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/account/profile",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "fullName", "value": "Lê Minh Khoa" },
+                { "key": "phone", "value": "0900000004" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /account/password",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/account/password"
+          }
+        },
+        {
+          "name": "GET /admin/users (ADMIN only)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users"
+          }
+        },
+        {
+          "name": "POST /auth/logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - M2 Public Campaigns",
+      "item": [
+        {
+          "name": "GET /campaigns (Danh sách công khai)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /campaigns?q=sách&status=ONGOING (Tìm kiếm có dấu + lọc)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns?q=sách&status=ONGOING"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Found Mang sách đến vùng cao', () => pm.expect(pm.response.text()).to.include('Mang sách'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /campaigns?page=9999 (Biên phân trang)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns?page=9999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No 500 error on out-of-range page', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /campaigns/detail?id=1 (Chiến dịch công khai)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns/detail?id={{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /campaigns/detail?id=5 (DRAFT -> 404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns/detail?id={{draftCampaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Private DRAFT campaign returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /campaigns/detail?id=abc (Invalid ID -> 404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns/detail?id=abc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid ID returns 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - M2 Org & Admin Campaigns",
+      "item": [
+        {
+          "name": "GET /org/campaigns (ORG)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK for ORG', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /org/campaigns/create (ORG)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/campaigns/create"
+          }
+        },
+        {
+          "name": "POST /org/campaigns/create (ORG tạo DRAFT)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/campaigns/create",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "title", "value": "Chiến dịch kiểm thử Postman Tuần 8" },
+                { "key": "categoryId", "value": "2" },
+                { "key": "location", "value": "Quy Nhơn, Gia Lai" },
+                { "key": "startDate", "value": "2026-12-25T08:00" },
+                { "key": "endDate", "value": "2026-12-26T17:00" },
+                { "key": "quota", "value": "15" },
+                { "key": "goalAmount", "value": "5000000" },
+                { "key": "description", "value": "Tạo từ Postman để kiểm thử luồng DRAFT -> PENDING." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /org/campaigns/edit?id=5 (ORG1 sửa DRAFT của mình)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/campaigns/edit?id={{draftCampaignId}}"
+          }
+        },
+        {
+          "name": "POST /org/campaigns/submit (ORG gửi duyệt)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/campaigns/submit",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{draftCampaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /org/campaigns/cancel (ORG hủy chiến dịch)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/campaigns/cancel",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{draftCampaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /admin/campaigns?status=PENDING (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/campaigns?status=PENDING"
+          }
+        },
+        {
+          "name": "POST /admin/campaigns/approve (ADMIN duyệt PENDING)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/campaigns/approve",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{pendingCampaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /admin/campaigns/reject (ADMIN từ chối kèm lý do)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/campaigns/reject",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{pendingCampaignId}}" },
+                { "key": "reason", "value": "Cần bổ sung lịch trình chi tiết và đầu mối liên hệ." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - M2 Registrations, Attendance & Lifecycle",
+      "item": [
+        {
+          "name": "GET /volunteer/registrations (VOLUNTEER)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/volunteer/registrations"
+          }
+        },
+        {
+          "name": "POST /volunteer/register (VOLUNTEER đăng ký chiến dịch #1)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/volunteer/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "campaignId", "value": "{{campaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /volunteer/cancel (VOLUNTEER hủy đăng ký của mình)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/volunteer/cancel",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{registrationId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /org/registrations?campaignId=1 (ORG1 xem danh sách TNV)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/registrations?campaignId={{campaignId}}"
+          }
+        },
+        {
+          "name": "POST /org/registrations/approve (ORG1 duyệt TNV)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/registrations/approve",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{registrationId}}" },
+                { "key": "campaignId", "value": "{{campaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /org/registrations/reject (ORG1 từ chối TNV)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/registrations/reject",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{registrationId}}" },
+                { "key": "campaignId", "value": "{{campaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /org/attendance (ORG1 điểm danh trên chiến dịch ONGOING #2)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/attendance",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "4" },
+                { "key": "campaignId", "value": "{{ongoingCampaignId}}" },
+                { "key": "attended", "value": "1" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /org/campaigns/start (ORG1: APPROVED -> ONGOING)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/campaigns/start",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "campaignId", "value": "{{campaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /org/campaigns/complete (ORG1: ONGOING -> COMPLETED)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/campaigns/complete",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "campaignId", "value": "{{ongoingCampaignId}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - M3 Finance & Donations",
+      "item": [
+        {
+          "name": "GET /donate?campaignId=2 (Khách xem trang quyên góp)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/donate?campaignId={{ongoingCampaignId}}"
+          }
+        },
+        {
+          "name": "POST /donate (Quyên góp công khai kèm _csrf)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/donate",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "campaignId", "value": "{{ongoingCampaignId}}" },
+                { "key": "donorName", "value": "Nhà hảo tâm Postman" },
+                { "key": "amount", "value": "100000" },
+                { "key": "message", "value": "Ủng hộ chiến dịch" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /campaigns/finance?id=2 (Công khai tài chính)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns/finance?id={{ongoingCampaignId}}"
+          }
+        },
+        {
+          "name": "GET /account/donations (Lịch sử quyên góp cá nhân)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/account/donations"
+          }
+        },
+        {
+          "name": "GET /org/donations (ORG quản lý quyên góp)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/donations"
+          }
+        },
+        {
+          "name": "POST /org/donations/confirm (ORG xác nhận quyên góp)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/org/donations/confirm",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{donationId}}" },
+                { "key": "campaignId", "value": "{{ongoingCampaignId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /org/expenses (ORG quản lý khoản chi)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/expenses"
+          }
+        },
+        {
+          "name": "GET /admin/donations (ADMIN quản lý quyên góp)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/donations"
+          }
+        },
+        {
+          "name": "GET /admin/expenses (ADMIN quản lý khoản chi)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/expenses"
+          }
+        },
+        {
+          "name": "GET /account/finance/proof?type=donation&id=1",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/account/finance/proof?type=donation&id=1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - M4 Notifications, Stats & CSV Export",
+      "item": [
+        {
+          "name": "GET /account/notifications (Danh sách thông báo)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/account/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK for logged-in user', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /account/notifications/read (Đánh dấu đã đọc 1 thông báo)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/account/notifications/read",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" },
+                { "key": "id", "value": "{{notificationId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /account/notifications/read-all (Đánh dấu đọc tất cả)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/account/notifications/read-all",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "{{csrfToken}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /admin/stats (ADMIN dashboard thống kê)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK for ADMIN', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains Chart.js canvas', () => pm.expect(pm.response.text()).to.include('monthlyFinanceChart'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /org/stats (ORG dashboard thống kê)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK for ORG', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains Chart.js canvas', () => pm.expect(pm.response.text()).to.include('monthlyFinanceChart'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /org/reports/export?type=registrations&campaignId=1 (CSV TNV)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/reports/export?type=registrations&campaignId={{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is text/csv UTF-8', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));",
+                  "pm.test('Has UTF-8 BOM and Vietnamese header', () => pm.expect(pm.response.text()).to.include('STT,Chiến dịch,Họ tên'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /org/reports/export?type=campaigns (CSV Chiến dịch ORG)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/reports/export?type=campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is text/csv', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /org/reports/export?type=finance&campaignId=2 (CSV Thu-Chi ORG)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/reports/export?type=finance&campaignId={{ongoingCampaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Has Vietnamese finance header', () => pm.expect(pm.response.text()).to.include('Loại,Mã,Chiến dịch'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/reports/export?type=campaigns (CSV Chiến dịch ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/reports/export?type=campaigns"
+          }
+        },
+        {
+          "name": "GET /admin/reports/export?type=finance (CSV Thu-Chi ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/reports/export?type=finance"
+          }
+        },
+        {
+          "name": "GET /report/export?type=campaigns (ADMIN hoặc ORG)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/report/export?type=campaigns"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Security & Negative Tests (403 / 404 / 400)",
+      "item": [
+        {
+          "name": "CSRF Missing: POST /donate không gửi _csrf -> 403",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/donate",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "campaignId", "value": "2" },
+                { "key": "donorName", "value": "CSRF Test" },
+                { "key": "amount", "value": "100000" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing CSRF returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF Invalid: POST /volunteer/register sai _csrf -> 403",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/volunteer/register",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "_csrf", "value": "WRONG_TOKEN_12345" },
+                { "key": "campaignId", "value": "1" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid CSRF returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Role Check: VOLUNTEER vào /admin/stats -> 403 (Đăng nhập vol@vh.com trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Non-admin receives 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Role Check: VOLUNTEER vào /org/stats -> 403 (Đăng nhập vol@vh.com trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Volunteer receives 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Role Check: VOLUNTEER vào /report/export?type=campaigns -> 403 (Đăng nhập vol@vh.com trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/report/export?type=campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Volunteer blocked from CSV export with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IDOR: ORG2 sửa chiến dịch #5 của ORG1 -> 403 (Đăng nhập org2@vh.com trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/campaigns/edit?id={{draftCampaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ORG2 editing ORG1 campaign returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IDOR: ORG2 xem TNV chiến dịch #1 của ORG1 -> 403 (Đăng nhập org2@vh.com trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/registrations?campaignId={{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ORG2 viewing ORG1 registrations returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IDOR: ORG2 xuất CSV TNV chiến dịch #1 của ORG1 -> 403 (Đăng nhập org2@vh.com trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/org/reports/export?type=registrations&campaignId={{campaignId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ORG2 exporting ORG1 CSV returns 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Export Type: /report/export?type=unknown -> 400 (Đăng nhập org/admin trước)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/report/export?type=unknown"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid report type returns 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Path Traversal: GET /files/../../volunteerhub.properties -> 404",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/files/..%2F..%2Fvolunteerhub.properties"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Path traversal blocked (400/404)', () => pm.expect(pm.response.code).to.be.oneOf([400, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SQLi Safe Check: GET /campaigns?q=' OR '1'='1 -> 200 an toàn",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/campaigns?q=%27%20OR%20%271%27%3D%271"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 without SQL error', () => pm.response.to.have.status(200));",
+                  "pm.test('No SQL stack trace', () => pm.expect(pm.response.text()).to.not.include('SQLException'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

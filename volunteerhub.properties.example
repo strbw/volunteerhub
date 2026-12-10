@@ -1,0 +1,30 @@
+# Copy file này thành:  C:\Users\<ten-ban>\volunteerhub.properties
+# (nằm NGOÀI thư mục dự án, tuyệt đối KHÔNG commit lên Git)
+# Dùng dấu / thay cho \ trong đường dẫn.
+
+# ---- Data Server từ xa (ví dụ TiDB Cloud Starter) ----
+DB_HOST=gateway01.xxxx.prod.aws.tidbcloud.com
+DB_PORT=4000
+DB_NAME=volunteerhub
+DB_USER=xxxxxxxx.root
+DB_PASSWORD=dien-mat-khau-vao-day
+DB_USE_SSL=true
+DB_POOL_SIZE=5
+
+# ---- MySQL local (dự phòng) - bỏ comment nếu dùng ----
+# DB_HOST=localhost
+# DB_PORT=3306
+# DB_NAME=volunteerhub
+# DB_USER=root
+# DB_PASSWORD=mat-khau-mysql-local
+# DB_USE_SSL=false
+
+UPLOAD_DIR=C:/volunteerhub-uploads
+
+# ---- Quên mật khẩu qua email (bỏ trống SMTP_HOST = chế độ DEV: link được in ra Console Eclipse) ----
+APP_BASE_URL=http://localhost:8080/volunteerhub
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=587
+# SMTP_USER=email-cua-ban@gmail.com
+# SMTP_PASSWORD=mat-khau-ung-dung-16-ky-tu
+# SMTP_FROM=VolunteerHub <email-cua-ban@gmail.com>
