@@ -1,0 +1,58 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: volunteerhub-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-vh_local_root_pass}
+      MYSQL_DATABASE: ${DB_NAME:-volunteerhub}
+      TZ: UTC
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-vh_local_root_pass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: volunteerhub-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-volunteerhub}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-vh_local_root_pass}
+      DB_USE_SSL: ${DB_USE_SSL:-false}
+      DB_SSL_MODE: ${DB_SSL_MODE:-DISABLED}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      UPLOAD_DIR: /var/lib/volunteerhub/uploads
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      SESSION_TIMEOUT_MIN: ${SESSION_TIMEOUT_MIN:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - uploads_data:/var/lib/volunteerhub/uploads
+
+volumes:
+  mysql_data:
+  uploads_data:
