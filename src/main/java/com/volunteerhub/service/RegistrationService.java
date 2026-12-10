@@ -19,15 +19,29 @@ import java.util.List;
  * nên hai người cùng bấm đăng ký/duyệt khi chỉ còn 1 chỗ thì chỉ một người thành công.
  */
 public class RegistrationService {
-    private final RegistrationDAO regs = new RegistrationDAO();
-    private final CampaignLockDAO locks = new CampaignLockDAO();
-    private final AuditDAO audit = new AuditDAO();
-    private final NotificationService notifications = new NotificationService();
+    private final RegistrationDAO regs;
+    private final CampaignLockDAO locks;
+    private final AuditDAO audit;
+    private final NotificationService notifications;
+    private final TxRunner tx;
+
+    public RegistrationService() {
+        this(new RegistrationDAO(), new CampaignLockDAO(), new AuditDAO(), new NotificationService(), Tx::run);
+    }
+
+    RegistrationService(RegistrationDAO regs, CampaignLockDAO locks, AuditDAO audit,
+                        NotificationService notifications, TxRunner tx) {
+        this.regs = regs;
+        this.locks = locks;
+        this.audit = audit;
+        this.notifications = notifications;
+        this.tx = tx;
+    }
 
     // ---------------- Tình nguyện viên ----------------
     public void register(SessionUser actor, long campaignId) {
         requireRole(actor, "VOLUNTEER");
-        Tx.run(c -> {
+        tx.run(c -> {
             CampaignRef camp = locks.lock(c, campaignId);
             if (camp == null) throw new BusinessException("Không tìm thấy chiến dịch.");
             if (!RegistrationRules.isOpen(camp.getStatus()))
@@ -60,7 +74,7 @@ public class RegistrationService {
 
     public void cancel(SessionUser actor, long registrationId) {
         requireRole(actor, "VOLUNTEER");
-        Tx.run(c -> {
+        tx.run(c -> {
             RegistrationView r0 = regs.findById(c, registrationId);
             if (r0 == null) throw new BusinessException("Không tìm thấy đăng ký.");
             if (r0.getUserId() != actor.getId()) throw new SecurityException("Không đủ quyền");   // chỉ hủy đăng ký CỦA MÌNH
@@ -97,7 +111,7 @@ public class RegistrationService {
 
     private void decide(SessionUser actor, long registrationId, boolean approve) {
         requireRole(actor, "ORG");
-        Tx.run(c -> {
+        tx.run(c -> {
             RegistrationView r0 = regs.findById(c, registrationId);
             if (r0 == null) throw new BusinessException("Không tìm thấy đăng ký.");
             CampaignRef camp = locks.lock(c, r0.getCampaignId());
@@ -121,7 +135,7 @@ public class RegistrationService {
 
     public void markAttendance(SessionUser actor, long registrationId, boolean attended) {
         requireRole(actor, "ORG");
-        Tx.run(c -> {
+        tx.run(c -> {
             RegistrationView r0 = regs.findById(c, registrationId);
             if (r0 == null) throw new BusinessException("Không tìm thấy đăng ký.");
             CampaignRef camp = locks.lock(c, r0.getCampaignId());

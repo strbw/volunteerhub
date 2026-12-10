@@ -17,7 +17,15 @@ import javax.servlet.http.HttpSession;
 @WebServlet({"/volunteer/registrations", "/volunteer/register", "/volunteer/cancel"})
 public class RegistrationServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
-    private final RegistrationService service = new RegistrationService();
+    private final RegistrationService service;
+
+    public RegistrationServlet() {
+        this(new RegistrationService());
+    }
+
+    RegistrationServlet(RegistrationService service) {
+        this.service = service;
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -26,10 +34,14 @@ public class RegistrationServlet extends HttpServlet {
             return;
         }
         SessionUser me = (SessionUser) req.getSession().getAttribute("currentUser");
-        req.setAttribute("rows", service.listMine(me));
-        req.setAttribute("regVn", Labels.REGISTRATION);
-        req.setAttribute("campVn", Labels.CAMPAIGN);
-        req.getRequestDispatcher("/WEB-INF/views/volunteer/registrations.jsp").forward(req, resp);
+        try {
+            req.setAttribute("rows", service.listMine(me));
+            req.setAttribute("regVn", Labels.REGISTRATION);
+            req.setAttribute("campVn", Labels.CAMPAIGN);
+            req.getRequestDispatcher("/WEB-INF/views/volunteer/registrations.jsp").forward(req, resp);
+        } catch (SecurityException e) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+        }
     }
 
     @Override
@@ -49,6 +61,9 @@ public class RegistrationServlet extends HttpServlet {
                 service.cancel(me, Long.parseLong(req.getParameter("id")));
                 session.setAttribute("flash", "Đã hủy đăng ký.");
             }
+        } catch (SecurityException e) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
         } catch (BusinessException e) {
             session.setAttribute("flashError", e.getMessage());
         } catch (NumberFormatException e) {

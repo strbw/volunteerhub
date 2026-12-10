@@ -38,11 +38,27 @@ public class CampaignService {
     public static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter HTML_DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
-    private final CampaignDAO campaignDAO = new CampaignDAO();
-    private final OrganizationDAO orgDAO = new OrganizationDAO();
-    private final CategoryDAO categoryDAO = new CategoryDAO();
-    private final AuditDAO auditDAO = new AuditDAO();
-    private final NotificationService notificationService = new NotificationService();
+    private final CampaignDAO campaignDAO;
+    private final OrganizationDAO orgDAO;
+    private final CategoryDAO categoryDAO;
+    private final AuditDAO auditDAO;
+    private final NotificationService notificationService;
+    private final TxRunner tx;
+
+    public CampaignService() {
+        this(new CampaignDAO(), new OrganizationDAO(), new CategoryDAO(),
+                new AuditDAO(), new NotificationService(), Tx::run);
+    }
+
+    CampaignService(CampaignDAO campaignDAO, OrganizationDAO orgDAO, CategoryDAO categoryDAO,
+                    AuditDAO auditDAO, NotificationService notificationService, TxRunner tx) {
+        this.campaignDAO = campaignDAO;
+        this.orgDAO = orgDAO;
+        this.categoryDAO = categoryDAO;
+        this.auditDAO = auditDAO;
+        this.notificationService = notificationService;
+        this.tx = tx;
+    }
 
     public static boolean canEdit(String status) {
         return "DRAFT".equals(status) || "REJECTED".equals(status);
@@ -184,7 +200,7 @@ public class CampaignService {
         in.setStatus("DRAFT");
         in.setBanner(null);
 
-        return Tx.run(c -> {
+        return tx.run(c -> {
             long id = campaignDAO.insert(c, in);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_CREATE", "CAMPAIGN", id, truncate(in.getTitle(), 500));
             return id;
@@ -212,7 +228,7 @@ public class CampaignService {
         in.setId(existing.getId());
         in.setOrgId(org.getId());
 
-        Tx.run(c -> {
+        tx.run(c -> {
             campaignDAO.update(c, in);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_UPDATE", "CAMPAIGN", existing.getId(),
                     truncate(in.getTitle(), 500));
@@ -227,7 +243,7 @@ public class CampaignService {
         if (!canSubmit(existing.getStatus())) {
             throw new BusinessException("Chỉ gửi duyệt được chiến dịch ở trạng thái DRAFT hoặc REJECTED.");
         }
-        Tx.run(c -> {
+        tx.run(c -> {
             campaignDAO.updateStatus(c, existing.getId(), "PENDING", null);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_SUBMIT", "CAMPAIGN", existing.getId(),
                     existing.getStatus() + " -> PENDING");
@@ -242,7 +258,7 @@ public class CampaignService {
         if (!canCancel(existing.getStatus())) {
             throw new BusinessException("Không thể hủy chiến dịch đã hoàn thành hoặc đã hủy.");
         }
-        Tx.run(c -> {
+        tx.run(c -> {
             campaignDAO.updateStatus(c, existing.getId(), "CANCELLED", existing.getRejectReason());
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_CANCEL", "CAMPAIGN", existing.getId(),
                     existing.getStatus() + " -> CANCELLED");
@@ -268,7 +284,7 @@ public class CampaignService {
         if (!"PENDING".equals(existing.getStatus())) {
             throw new BusinessException("Chỉ có thể duyệt chiến dịch đang ở trạng thái chờ duyệt (PENDING).");
         }
-        Tx.run(c -> {
+        tx.run(c -> {
             campaignDAO.updateStatus(c, existing.getId(), "APPROVED", null);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_APPROVE", "CAMPAIGN", existing.getId(),
                     truncate(existing.getTitle(), 500));
@@ -299,7 +315,7 @@ public class CampaignService {
         if (!"PENDING".equals(existing.getStatus())) {
             throw new BusinessException("Chỉ có thể từ chối chiến dịch đang ở trạng thái chờ duyệt (PENDING).");
         }
-        Tx.run(c -> {
+        tx.run(c -> {
             campaignDAO.updateStatus(c, existing.getId(), "REJECTED", trimmedReason);
             auditDAO.insert(c, actor.getId(), "CAMPAIGN_REJECT", "CAMPAIGN", existing.getId(), trimmedReason);
             Long ownerUserId = orgDAO.findUserIdByOrgId(c, existing.getOrgId());

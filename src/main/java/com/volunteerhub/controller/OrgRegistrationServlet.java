@@ -21,8 +21,17 @@ import javax.servlet.http.HttpSession;
         "/org/attendance", "/org/campaigns/start", "/org/campaigns/complete"})
 public class OrgRegistrationServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
-    private final RegistrationService regService = new RegistrationService();
-    private final CampaignLifecycleService lifecycle = new CampaignLifecycleService();
+    private final RegistrationService regService;
+    private final CampaignLifecycleService lifecycle;
+
+    public OrgRegistrationServlet() {
+        this(new RegistrationService(), new CampaignLifecycleService());
+    }
+
+    OrgRegistrationServlet(RegistrationService regService, CampaignLifecycleService lifecycle) {
+        this.regService = regService;
+        this.lifecycle = lifecycle;
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -31,21 +40,25 @@ public class OrgRegistrationServlet extends HttpServlet {
             return;
         }
         SessionUser me = (SessionUser) req.getSession().getAttribute("currentUser");
-        List<OwnCampaign> own = regService.ownCampaigns(me);
-        req.setAttribute("campaigns", own);
-        String cid = req.getParameter("campaignId");
-        if (cid != null && !cid.isEmpty()) {
-            try {
-                long id = Long.parseLong(cid);
-                req.setAttribute("rows", regService.listForCampaign(me, id));   // không phải chủ -> SecurityException -> 403
-                for (OwnCampaign o : own) if (o.getId() == id) req.setAttribute("selected", o);
-            } catch (NumberFormatException e) {
-                req.setAttribute("error", "Mã chiến dịch không hợp lệ.");
+        try {
+            List<OwnCampaign> own = regService.ownCampaigns(me);
+            req.setAttribute("campaigns", own);
+            String cid = req.getParameter("campaignId");
+            if (cid != null && !cid.isEmpty()) {
+                try {
+                    long id = Long.parseLong(cid);
+                    req.setAttribute("rows", regService.listForCampaign(me, id));
+                    for (OwnCampaign o : own) if (o.getId() == id) req.setAttribute("selected", o);
+                } catch (NumberFormatException e) {
+                    req.setAttribute("error", "Mã chiến dịch không hợp lệ.");
+                }
             }
+            req.setAttribute("regVn", Labels.REGISTRATION);
+            req.setAttribute("campVn", Labels.CAMPAIGN);
+            req.getRequestDispatcher("/WEB-INF/views/org/registrations.jsp").forward(req, resp);
+        } catch (SecurityException e) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
         }
-        req.setAttribute("regVn", Labels.REGISTRATION);
-        req.setAttribute("campVn", Labels.CAMPAIGN);
-        req.getRequestDispatcher("/WEB-INF/views/org/registrations.jsp").forward(req, resp);
     }
 
     @Override
@@ -79,6 +92,9 @@ public class OrgRegistrationServlet extends HttpServlet {
                     lifecycle.complete(me, Long.parseLong(req.getParameter("campaignId")));
                     session.setAttribute("flash", "Chiến dịch đã hoàn thành.");
             }
+        } catch (SecurityException e) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
         } catch (BusinessException e) {
             session.setAttribute("flashError", e.getMessage());
         } catch (NumberFormatException e) {

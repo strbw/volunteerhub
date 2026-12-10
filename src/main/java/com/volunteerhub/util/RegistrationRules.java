@@ -8,7 +8,9 @@ public final class RegistrationRules {
     private RegistrationRules() { }
 
     /** Chiến dịch còn nhận đăng ký / xử lý đăng ký. */
-    public static boolean isOpen(String campaignStatus) { return OPEN.contains(campaignStatus); }
+    public static boolean isOpen(String campaignStatus) {
+        return campaignStatus != null && OPEN.contains(campaignStatus);
+    }
 
     /** Quyết định khi tình nguyện viên bấm đăng ký, dựa vào đăng ký cũ (null nếu chưa có). */
     public static String registerAction(String existingStatus) {

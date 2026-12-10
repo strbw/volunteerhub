@@ -35,9 +35,21 @@ public class StatsService {
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final int CHART_MONTHS = 6;
 
-    private final StatsDAO statsDAO = new StatsDAO();
-    private final FinanceCampaignDAO campaignDAO = new FinanceCampaignDAO();
-    private final RegistrationDAO registrationDAO = new RegistrationDAO();
+    private final StatsDAO statsDAO;
+    private final FinanceCampaignDAO campaignDAO;
+    private final RegistrationDAO registrationDAO;
+    private final TxRunner tx;
+
+    public StatsService() {
+        this(new StatsDAO(), new FinanceCampaignDAO(), new RegistrationDAO(), Tx::run);
+    }
+
+    StatsService(StatsDAO statsDAO, FinanceCampaignDAO campaignDAO, RegistrationDAO registrationDAO, TxRunner tx) {
+        this.statsDAO = statsDAO;
+        this.campaignDAO = campaignDAO;
+        this.registrationDAO = registrationDAO;
+        this.tx = tx;
+    }
 
     public static int calculateAttendanceRate(long attended, long approved) {
         if (attended <= 0 || approved <= 0) {
@@ -81,7 +93,7 @@ public class StatsService {
 
     public AdminStats getAdminStats(SessionUser actor) {
         requireAdmin(actor);
-        return Tx.run(c -> {
+        return tx.run(c -> {
             Map<String, Long> byStatus = statsDAO.countCampaignsByStatus(c, null);
             List<StatusCount> statusCounts = new ArrayList<>();
             long totalCampaigns = 0;
@@ -121,7 +133,7 @@ public class StatsService {
 
     public OrgStats getOrgStats(SessionUser actor) {
         requireOrg(actor);
-        return Tx.run(c -> {
+        return tx.run(c -> {
             Long orgUserId = actor.getId();
             List<CampaignStatRow> rows = statsDAO.campaignStats(c, orgUserId);
             long totalApproved = 0;
@@ -154,7 +166,7 @@ public class StatsService {
         if (campaignId <= 0) {
             throw new BusinessException("Mã chiến dịch không hợp lệ.");
         }
-        FinanceCampaign camp = Tx.run(c -> {
+        FinanceCampaign camp = tx.run(c -> {
             FinanceCampaign fc = campaignDAO.find(c, campaignId);
             if (fc == null) throw new BusinessException("Không tìm thấy chiến dịch.");
             FinanceService.requireOwner(actor, fc);
@@ -182,7 +194,7 @@ public class StatsService {
     public String exportCampaignsCsv(SessionUser actor) {
         FinanceService.requireManager(actor);
         Long orgFilter = "ADMIN".equals(actor.getRole()) ? null : actor.getId();
-        List<CampaignStatRow> rows = Tx.run(c -> statsDAO.campaignStats(c, orgFilter));
+        List<CampaignStatRow> rows = tx.run(c -> statsDAO.campaignStats(c, orgFilter));
         StringBuilder sb = new StringBuilder("\uFEFF");
         sb.append("ID,Tên chiến dịch,Tổ chức,Trạng thái,TNV đã duyệt,Chỉ tiêu TNV,Đã điểm danh,Tỷ lệ điểm danh (%),Mục tiêu (VNĐ),Tổng thu (VNĐ),Tổng chi (VNĐ),Số dư (VNĐ)\n");
         for (CampaignStatRow r : rows) {
@@ -205,7 +217,7 @@ public class StatsService {
     public String exportFinanceCsv(SessionUser actor, long campaignId) {
         FinanceService.requireManager(actor);
         Long orgFilter = "ADMIN".equals(actor.getRole()) ? null : actor.getId();
-        List<FinanceExportRow> rows = Tx.run(c -> {
+        List<FinanceExportRow> rows = tx.run(c -> {
             if (campaignId > 0) {
                 FinanceCampaign fc = campaignDAO.find(c, campaignId);
                 if (fc == null) throw new BusinessException("Không tìm thấy chiến dịch.");

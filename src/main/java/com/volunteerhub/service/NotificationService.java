@@ -10,7 +10,15 @@ import java.util.List;
 /** Nghiệp vụ thông báo trong hệ thống (tạo trong Tx của nghiệp vụ gốc, đọc/đánh dấu theo user). */
 public class NotificationService {
     private static final int DEFAULT_LIMIT = 50;
-    private final NotificationDAO dao = new NotificationDAO();
+    private final NotificationDAO dao;
+
+    public NotificationService() {
+        this(new NotificationDAO());
+    }
+
+    NotificationService(NotificationDAO dao) {
+        this.dao = dao;
+    }
 
     public void notify(Connection c, long userId, String content, String link) throws SQLException {
         if (userId <= 0 || content == null || content.isBlank()) {
