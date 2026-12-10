@@ -44,7 +44,8 @@ public final class DBConnectionPool {
         String pass = AppConfig.get("DB_PASSWORD", "");
         boolean useSsl = AppConfig.getBool("DB_USE_SSL", false);
         String sslMode = AppConfig.get("DB_SSL_MODE", useSsl ? "REQUIRED" : "DISABLED");
-        int poolSize = AppConfig.getInt("DB_POOL_SIZE", 5);
+        int poolSize = Math.max(1, Math.min(20, AppConfig.getInt("DB_POOL_SIZE", 5)));
+        int leakMs = Math.max(0, AppConfig.getInt("DB_LEAK_DETECTION_MS", 0));
 
         // DB lưu giờ UTC; khi hiển thị ra JSP thì đổi sang Asia/Ho_Chi_Minh.
         String url = "jdbc:mysql://" + host + ":" + port + "/" + name
@@ -62,10 +63,15 @@ public final class DBConnectionPool {
         cfg.setMaximumPoolSize(poolSize);
         cfg.setMinimumIdle(1);
         cfg.setConnectionTimeout(10_000);   // DB ở xa: chờ tối đa 10 giây
+        cfg.setValidationTimeout(5_000);
         cfg.setKeepaliveTime(120_000);      // giữ kết nối sống, tránh cloud tự ngắt
         cfg.setMaxLifetime(1_500_000);      // 25 phút, ngắn hơn timeout của cloud
+        if (leakMs > 0) {
+            cfg.setLeakDetectionThreshold(leakMs);
+        }
         cfg.addDataSourceProperty("cachePrepStmts", "true");
         cfg.addDataSourceProperty("prepStmtCacheSize", "100");
+        cfg.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
 
         System.out.println("[VolunteerHub] Cấu hình đọc từ: " + AppConfig.loadedFrom());
         System.out.println("[VolunteerHub] Kết nối DB từ xa: " + host + ":" + port + "/" + name

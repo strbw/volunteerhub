@@ -32,3 +32,4 @@ volunteerhub.properties
 volunteerhub.properties
 target/
 .env
+database/backups/
